@@ -1,0 +1,33 @@
+name: PR title
+
+# The default branch takes squash merges only, and the squash commit's subject
+# is the pull request's title — it is what semantic-release reads. So the title
+# has to be a Conventional Commit: type, optional scope, optional "!", ": ",
+# subject. The check this job reports is a required status check, by its name:
+# "PR title". Keep the name.
+#
+# No action is used and nothing is checked out: the title is data from the
+# event, handed to the script through the environment (never written into the
+# script text), and the job's token has no permission at all.
+on:
+  pull_request:
+    types: [opened, edited, reopened, synchronize]
+
+permissions: {}
+
+jobs:
+  pr-title:
+    name: PR title
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check the title against Conventional Commits
+        env:
+          TITLE: ${{ github.event.pull_request.title }}
+        run: |
+          re='^(feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert)(\([a-z0-9._-]+\))?!?: [^ ].*'
+          if printf '%s\n' "$TITLE" | grep -Eq "$re"; then
+            echo "PR title OK."
+            exit 0
+          fi
+          echo "::error::The pull request title is not a Conventional Commit. Expected: type(scope)!: subject — scope and ! are optional; types: feat, fix, docs, style, refactor, perf, test, build, ci, chore, revert."
+          exit 1

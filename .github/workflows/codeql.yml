@@ -1,0 +1,57 @@
+# GitHub CodeQL static analysis (advanced setup): on pushes and pull requests
+# to the default branch plus a weekly cron. Findings surface as code scanning
+# alerts in the repository's Security tab.
+#
+# The languages of the matrix are filled in per repository — by mmomm-baseline
+# from the languages GitHub detects (or the repository's override in the
+# baseline), by hand in the plugin blueprint. Each language reports one check,
+# "Analyze (<language>)". No build mode is set: CodeQL takes "none" for the
+# interpreted languages and its autobuild for the compiled ones.
+#
+# CodeQL default setup must be off while this file is on the default branch —
+# GitHub rejects the results of an advanced workflow while default setup is on.
+
+name: "CodeQL Advanced"
+
+on:
+  push:
+    branches: ["main"]
+  pull_request:
+    branches: ["main"]
+  schedule:
+    - cron: "25 7 * * 4"
+
+# Least-privilege default at workflow level; analyze job overrides as needed.
+permissions:
+  contents: read
+
+jobs:
+  analyze:
+    name: Analyze (${{ matrix.language }})
+    runs-on: ${{ (matrix.language == 'swift' && 'macos-latest') || 'ubuntu-latest' }}
+    permissions:
+      security-events: write
+      packages: read
+      actions: read
+      contents: read
+
+    strategy:
+      fail-fast: false
+      matrix:
+        language: [actions, javascript-typescript]
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Initialize CodeQL
+        uses: github/codeql-action/init@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        with:
+          languages: ${{ matrix.language }}
+
+      - name: Perform CodeQL Analysis
+        uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        with:
+          category: "/language:${{matrix.language}}"

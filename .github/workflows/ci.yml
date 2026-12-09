@@ -1,0 +1,41 @@
+name: CI
+
+# Runs on every pull request and on pushes to the default branch, i.e. merges.
+# Plain pushes to feature branches do not trigger CI; open a PR to get checks.
+on:
+    push:
+        branches: ["main"]
+    pull_request:
+
+# Least-privilege: this workflow only needs to read the checkout
+permissions:
+    contents: read
+
+jobs:
+    # The check this job reports is a required status check of the default
+    # branch, by its name: "CI". Keep the name, and keep the job free of a
+    # matrix — GitHub appends the matrix values to the name ("CI (22.x)"), and a
+    # required check that nothing reports blocks every pull request. To test
+    # several versions, add a second job with the matrix and let this one
+    # depend on it (`needs:`), so "CI" stays the one name that is required.
+    ci:
+        name: CI
+        runs-on: ubuntu-latest
+
+        # Node 24 only, one version and no matrix: an LTS line with support until
+        # 2028-04-30, and the Node of the development container. The line before,
+        # Node 22 is in maintenance until its end of life on 2027-04-30. Stryker
+        # needs 22+, and the plugin itself runs in Obsidian's Electron, not in
+        # this Node.
+        steps:
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  persist-credentials: false
+            - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+              with:
+                  node-version: 24
+                  cache: npm
+            - run: npm ci
+            - run: npm run build --if-present
+            - run: npm test
+            - run: npm run lint
