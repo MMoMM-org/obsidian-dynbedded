@@ -1,13 +1,14 @@
-# tcs-git-helpers: v2.2.12
+# tcs-git-helpers: v2.6.4
 #
 # One pattern per line; anchored to repo root; glob style.
 #
 # Patterns listed here are excluded from pre-commit hook checks
-# (linting, format, autofixes). Anchored to repo root with ** for
+# (secret file names and credential content). Anchored to repo root with ** for
 # nested directories.
 #
 # Examples:
 # .env.development
 # tests/fixtures/*.env
 # build/temp/*
+# tests/fixtures/*
 # node_modules/
