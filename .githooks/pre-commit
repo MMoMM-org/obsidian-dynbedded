@@ -1,11 +1,18 @@
 #!/bin/bash
-# tcs-git-helpers: v2.2.12
-# tcs-git-helpers-bundle: h3
+# tcs-git-helpers: v2.6.4
+# tcs-git-helpers-bundle: h13
 # pre-commit — tcs-git-helpers repo-side safety hook
 #
 # Blocks:
 #   1. Direct commits to protected branches (default: main|master|production|release)
 #   2. Staged files that look like secrets (env files, credentials, keys, SSH keys)
+#   3. .claude/settings.local.json, and credential-shaped values in .claude/ JSON
+#   4. Credential-shaped values on lines added to any other staged file
+#   5. A commit that mixes .githooks/* with other paths (#322)
+#
+# Overrides (environment):
+#   TCS_ALLOW_MIXED_HOOK_COMMIT=1  — allow check 5 for one commit
+#   TCS_GIT_HELPERS_SETUP_ACTIVE=1 — the git-setup sentinel; also allows check 5
 #
 # Configuration (via .githooks/.config):
 #   TCS_PROTECTED_BRANCHES      — |-separated branch names; default main|master|production|release
@@ -172,12 +179,131 @@ done <<EOF
 $STAGED
 EOF
 
+# ---------------------------------------------------------------------------
+# 3. Claude Code approval files and credentials inside .claude/
+# ---------------------------------------------------------------------------
+# "Yes, and don't ask again" stores the full approved command, token included,
+# in .claude/settings.local.json. Claude Code ignores it only through the
+# machine's global excludes, which a clone does not inherit. Only added or
+# modified files count: removing a leaked file must stay possible. A match is
+# reported by file and kind, never by the matched value.
+ADDED="$(git diff --cached --name-only --diff-filter=ACMR 2>/dev/null || true)"
+
+CREDENTIAL_PATTERNS='gh[pousr]_[A-Za-z0-9]{36}|github_pat_[A-Za-z0-9_]{22,}|sk-ant-[A-Za-z0-9_-]{20,}|sk-(proj-)?[A-Za-z0-9_-]{32,}|AKIA[0-9A-Z]{16}|xox[abprs]-[A-Za-z0-9-]{10,}|glpat-[A-Za-z0-9_-]{20}|-----BEGIN [A-Z ]*PRIVATE KEY-----'
+
+while IFS= read -r file; do
+  [ -z "$file" ] && continue
+  if _is_excluded "$file"; then
+    continue
+  fi
+  case "$file" in
+    .claude/settings.local.json|*/.claude/settings.local.json)
+      printf '  ✗ Staged Claude Code approval file (holds approved commands verbatim): %s\n' "$file" >&2
+      FOUND=1
+      ;;
+    .claude/*.json|.claude/*.jsonl|*/.claude/*.json|*/.claude/*.jsonl)
+      if git show ":$file" 2>/dev/null | grep -Eq -- "$CREDENTIAL_PATTERNS"; then
+        printf '  ✗ Staged file under .claude/ contains a credential-shaped value: %s\n' "$file" >&2
+        FOUND=1
+      fi
+      ;;
+  esac
+done <<EOF
+$ADDED
+EOF
+
+# ---------------------------------------------------------------------------
+# 4. Credential-shaped values added to any other staged file (#294)
+# ---------------------------------------------------------------------------
+# Section 3 scans .claude/ files whole; everywhere else only the lines this
+# commit adds count, so a file that already carries a fixture key stays
+# editable and removing a leaked key is never blocked. Binary files produce no
+# added lines. Each value must start at a token boundary, so "task-…" slugs do
+# not read as "sk-" keys. Reported by file and kind, never by value.
+#
+# awk only tags each added line with its path; matching stays in grep -E,
+# because mawk 1.3.3 has no {n} interval support.
+TAB="$(printf '\t')"
+ADDED_LINES="$(git -c core.quotePath=false diff --cached -U0 --no-color --no-ext-diff --diff-filter=ACMR 2>/dev/null \
+  | awk '
+      /^\+\+\+ / { path = substr($0, 5); sub(/^b\//, "", path); sub(/\t$/, "", path); next }
+      /^\+/      { print path "\t" substr($0, 2) }
+    ' || true)"
+
+if [ -n "$ADDED_LINES" ]; then
+  _BOUNDARY="^[^${TAB}]*${TAB}(.*[^A-Za-z0-9_-])?"
+  _CONTENT_KINDS='GitHub token|gh[pousr]_[A-Za-z0-9]{36}|github_pat_[A-Za-z0-9_]{22,}
+sk- API key (Anthropic/OpenAI)|sk-ant-[A-Za-z0-9_-]{20,}|sk-(proj-)?[A-Za-z0-9_-]{32,}
+AWS access key id|AKIA[0-9A-Z]{16}
+Slack token|xox[abprs]-[A-Za-z0-9-]{10,}
+GitLab token|glpat-[A-Za-z0-9_-]{20}
+private key block|-----BEGIN [A-Z ]*PRIVATE KEY-----'
+
+  while IFS= read -r kind_line; do
+    kind="${kind_line%%|*}"
+    pattern="${kind_line#*|}"
+    hits="$(printf '%s\n' "$ADDED_LINES" | grep -E -- "${_BOUNDARY}(${pattern})" | cut -f1 | sort -u || true)"
+    while IFS= read -r file; do
+      [ -z "$file" ] && continue
+      case "$file" in
+        .claude/*.json|.claude/*.jsonl|*/.claude/*.json|*/.claude/*.jsonl) continue ;;
+      esac
+      if _is_excluded "$file"; then
+        continue
+      fi
+      printf '  ✗ Staged change adds a %s: %s\n' "$kind" "$file" >&2
+      FOUND=1
+    done <<HITS
+$hits
+HITS
+  done <<KINDS
+$_CONTENT_KINDS
+KINDS
+fi
+
 if [ "$FOUND" -eq 1 ]; then
   printf '\n' >&2
   printf '    Remove from staging: git restore --staged <file>\n' >&2
   printf '    Add to .gitignore to prevent future accidents.\n' >&2
   printf '\n' >&2
   exit 1
+fi
+
+# ---------------------------------------------------------------------------
+# 5. Hook files mixed with other paths (#322)
+# ---------------------------------------------------------------------------
+# A sandboxed branch switch that cannot rewrite .githooks/ moves HEAD and
+# leaves the other branch's hook files behind; `git commit -a` then ships
+# them in an unrelated commit. Hook updates are always their own commit, so a
+# mix is almost always that accident. Deletions count too. The files git-setup
+# writes next to .githooks/ (.claude/.gitignore, .claude/settings.json, the
+# pr-title workflow) belong to the same setup commit and are not counted.
+if [ "${TCS_ALLOW_MIXED_HOOK_COMMIT:-0}" != "1" ] && [ "${TCS_GIT_HELPERS_SETUP_ACTIVE:-0}" != "1" ]; then
+  HOOK_PATHS=""
+  OTHER_PATHS=0
+  while IFS= read -r file; do
+    [ -z "$file" ] && continue
+    case "$file" in
+      .githooks/*) HOOK_PATHS="${HOOK_PATHS}      ${file}
+" ;;
+      .claude/.gitignore|.claude/settings.json|.github/workflows/pr-title-check.yml) ;;
+      *) OTHER_PATHS=$((OTHER_PATHS + 1)) ;;
+    esac
+  done <<EOF
+$STAGED
+EOF
+
+  if [ -n "$HOOK_PATHS" ] && [ "$OTHER_PATHS" -gt 0 ]; then
+    printf '\n' >&2
+    printf '  ✗ This commit mixes .githooks/ changes with %s other path(s):\n' "$OTHER_PATHS" >&2
+    printf '%s' "$HOOK_PATHS" >&2
+    printf '    Hook updates are their own commit. This mix is usually a half-failed\n' >&2
+    printf '    sandboxed branch switch that left another branch'\''s hooks behind (#322).\n' >&2
+    printf '    Unstage them (git reset -q -- .githooks) and commit the rest, or commit\n' >&2
+    printf '    both on purpose with TCS_ALLOW_MIXED_HOOK_COMMIT=1.\n' >&2
+    printf '\n' >&2
+    exit 1
+  fi
 fi
 
 exit 0
