@@ -1,0 +1,71 @@
+name: Dependabot auto-merge
+
+# Arms auto-merge on a pull request Dependabot opened, and does nothing else.
+# Armed is not merged: the default branch's guard still asks for an approving
+# review and the required checks, and GitHub merges (squash) once it has both.
+# This workflow never approves and never runs the pull request's code.
+#
+# Delivered by mmomm-baseline as a whole file: a copy that differs in
+# anything is replaced by the next baseline pull request. Do not edit it in a
+# repository; change the blueprint.
+#
+# What keeps it harmless — each held by a check of the baseline (a named
+# invariant of this file's text) or by its tests (the script, run):
+#   - `pull_request`, never `pull_request_target`: no secret but the job's
+#     own token, and that token is the only thing the job is given.
+#   - The job runs only when the pull request's author AND the actor of this
+#     run are Dependabot (user id 49699333, which no other account can have),
+#     and the branch is this repository's own. A person who pushes onto a
+#     Dependabot branch is the actor of that run: nothing is armed for them.
+#   - The workflow's own permissions are none; the job's token may write
+#     contents and pull requests — what arming needs — and nothing else.
+#   - No checkout, no action: nothing from the pull request is executed, and
+#     nothing third-party runs with the token.
+#   - Values of the event reach the script through the environment, never as
+#     text of the script.
+#   - Where the base branch has no rule that requires an approving review,
+#     nothing is armed: `gh pr merge --auto` merges at once when nothing
+#     holds the pull request back.
+on:
+  pull_request:
+    types: [opened, reopened, synchronize]
+
+permissions: {}
+
+jobs:
+  auto-merge:
+    name: Dependabot auto-merge
+    if: github.event.pull_request.user.id == 49699333 && github.actor_id == '49699333' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - name: Arm auto-merge where the base branch requires an approving review
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          PR_URL: ${{ github.event.pull_request.html_url }}
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
+        run: |
+          set -euo pipefail
+          # Both names go into a request path: plain ones only.
+          case "$REPO" in
+            */*/*|*..*|*[!A-Za-z0-9._/-]*) echo "::error::Unexpected repository name."; exit 1 ;;
+            ?*/?*) ;;
+            *) echo "::error::Unexpected repository name."; exit 1 ;;
+          esac
+          case "$BASE_REF" in
+            ''|*..*|*[!A-Za-z0-9._/-]*) echo "::error::Unexpected base branch name."; exit 1 ;;
+          esac
+          # The active rules of the base branch: the most approvals one asks for.
+          approvals=$(gh api "repos/$REPO/rules/branches/$BASE_REF?per_page=100" \
+            --jq '[.[] | select(.type == "pull_request") | .parameters.required_approving_review_count // 0] | max // 0')
+          case "$approvals" in
+            ''|*[!0-9]*) echo "::error::Cannot read the rules of the base branch."; exit 1 ;;
+          esac
+          if [ "$approvals" -lt 1 ]; then
+            echo "::notice::Not armed: no rule of the base branch requires an approving review."
+            exit 0
+          fi
+          gh pr merge --auto --squash "$PR_URL"
