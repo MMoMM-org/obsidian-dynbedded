@@ -23,6 +23,11 @@ updates:
       # Raise TypeScript by hand once typescript-eslint supports the new major.
       - dependency-name: typescript
         update-types: ["version-update:semver-major"]
+      # @types/node majors track the newest Node, but Obsidian plugins run on
+      # Electron's Node 22; newer typings pass APIs that do not exist at
+      # runtime or break type-checking (TS2550 seen in a sibling plugin).
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: github-actions
     directory: /
