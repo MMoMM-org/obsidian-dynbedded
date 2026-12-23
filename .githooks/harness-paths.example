@@ -1,0 +1,30 @@
+# tcs-git-helpers: v2.7.5
+#
+# Copy to `.githooks/harness-paths` and commit it to tune which files the
+# post-merge / post-checkout harness check watches. Without the file the
+# built-in list applies unchanged.
+#
+# The check reads this file from the tree BEFORE the pull or checkout, so a
+# pulled change to it only takes effect on the next run.
+#
+# Grammar: one rule per line; `#` starts a comment only at the
+# start of a line (no trailing comments after a glob); blank lines are ignored.
+#   +<glob>   extend: matching paths are reported as critical
+#   -<glob>   exclude: matching instruction-tier paths are not reported;
+#             never silences a critical path
+#   anything else is ignored, with one skip notice per run.
+#
+# Globs are shell globs, anchored at the repository root and matched
+# case-insensitively.
+#
+# Tiers:
+#   critical      files that run code or grant permissions (.claude/settings.json,
+#                 .mcp.json, .claude/hooks/*, .githooks/*, ...)
+#   instructions  files an agent reads as instructions (CLAUDE.md, AGENTS.md,
+#                 .claude/skills/*, .cursor/rules/*, ...)
+#
+# Examples:
+# +tools/agent-bootstrap.sh
+# +scripts/hooks/*
+# -docs/examples/*/CLAUDE.md
+# -vendor/*/AGENTS.md
