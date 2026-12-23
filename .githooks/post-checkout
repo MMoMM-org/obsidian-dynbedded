@@ -1,0 +1,171 @@
+#!/bin/bash
+# tcs-git-helpers: v2.7.5
+# tcs-git-helpers-bundle: h16
+# post-checkout — tcs-git-helpers repo-side hook: integrity gate, agent
+# harness check after a checkout
+#
+# Runs after `git checkout`/`git switch`, after the checkout step of a
+# rebase pull (the only hook that fires for a rebase pull with local
+# commits), after `git clone` and `git worktree add`. Arguments (git): $1
+# previous HEAD, $2 new HEAD, $3 1 = branch checkout, 0 = file checkout.
+# Stages, in this order (spec 028 ADR-1):
+#   1. Integrity gate (inline, before any lib is sourced): verifies the
+#      installed .githooks/ files against the manifest git-setup wrote under
+#      the git common dir; tamper notices print before anything else. The
+#      block is byte-identical to the one in post-merge (a test keeps them
+#      in sync).
+#   2. Harness check, in a subshell: sources lib-config-parser.sh and
+#      lib-harness.sh, resolves the range (ADR-2: nothing for a file
+#      checkout, an unchanged HEAD or an all-zero $1, else
+#      merge-base($1,$2)..$2, minus paths identical at $1 and $2 (#352))
+#      and warns about changed agent harness files.
+#      A failure prints one skip line.
+# Run by hand without git's arguments, nothing runs: there is no checkout
+# to check.
+#
+# Runtime contract (shared with every bundle hook):
+#   - STDOUT is always empty; messages go to STDERR only.
+#   - Exits 0 always — post-checkout MUST NOT disturb a checkout.
+#   - Needs neither CLAUDE_PLUGIN_ROOT nor CLAUDE_PLUGIN_DATA.
+#
+# Install: git config core.hooksPath .githooks
+#
+# Spec refs:
+#   - spec 028 SDD ADR-1, ADR-2, ADR-6, Error Handling — gate, harness check
+#   - spec 028 SDD Example: Range resolution (traced)
+
+set -uo pipefail
+
+# Libraries are siblings of this file (self-contained install; no env-var
+# deps). Builtins only: nothing may run before the gate but git.
+case "$0" in
+  */*) _HOOK_DIR=${0%/*} ;;
+  *) _HOOK_DIR=. ;;
+esac
+
+# >>> tcs-git-helpers integrity gate >>>
+# Integrity gate (spec 028 ADR-6). Runs before any library is sourced, so it
+# uses git and shell builtins only. Compares every file named in
+# $(git rev-parse --git-common-dir)/tcs-git-helpers/hooks.manifest
+# ("<blob-id> <name>" per line, names relative to .githooks/) with the file
+# of that name in directory $1: a symlink, a missing file, a hook without
+# the exec bit or a different `git hash-object --no-filters` id gives a
+# tamper notice; so does an executable file in $1 the manifest does not
+# name. Manifest lines of another shape are counted in one notice; a missing
+# manifest, or one without a valid entry, gives one "unavailable" line. Prints to
+# stdout (callers redirect it to stderr) and always returns 0.
+_tcs_integrity_gate() {
+  local dir="$1" em=$'\342\200\224' warn=$'\342\232\240'
+  local common gitdir manifest id name rest file actual bad shown note=""
+  local names=" " entries=0 unreadable=0 ok
+  common=$(git rev-parse --git-common-dir 2>/dev/null) || return 0
+  [ -n "$common" ] || return 0
+  manifest="$common/tcs-git-helpers/hooks.manifest"
+  # A linked worktree shares the manifest but may check out an older bundle.
+  gitdir=$(git rev-parse --git-dir 2>/dev/null) || gitdir=$common
+  if [ "$(cd "$gitdir" 2>/dev/null && pwd -P)" != "$(cd "$common" 2>/dev/null && pwd -P)" ]; then
+    note=" (expected in a worktree on a branch with an older hook bundle)"
+  fi
+  if [ -f "$manifest" ] && [ -r "$manifest" ]; then
+    while IFS=' ' read -r id name rest || [ -n "$id" ]; do
+      [ -n "$id" ] || continue
+      # Only "<hex id> <plain file name>": a name can never leave $dir.
+      ok=1
+      case "${#id}" in 40|64) ;; *) ok=0 ;; esac
+      case "$id" in *[!0123456789abcdef]*) ok=0 ;; esac
+      case "$name" in
+        ''|.*|-*|*[!ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789._-]*) ok=0 ;;
+      esac
+      [ -z "$rest" ] || ok=0
+      if [ "$ok" -eq 0 ]; then
+        unreadable=$((unreadable + 1))
+        continue
+      fi
+      entries=$((entries + 1))
+      names="$names$name "
+      file="$dir/$name"
+      bad=0
+      # -L first: hash-object follows a symlink to whatever it points at.
+      if [ -L "$file" ] || [ ! -f "$file" ]; then
+        bad=1
+      else
+        case "$name" in
+          *.sh|tcs-git-helpers-version) ;;
+          *) [ -x "$file" ] || bad=1 ;;
+        esac
+        if [ "$bad" -eq 0 ]; then
+          actual=$(GIT_NO_LAZY_FETCH=1 git hash-object --no-filters -- "$file" 2>/dev/null) \
+            || actual=""
+          [ "$actual" = "$id" ] || bad=1
+        fi
+      fi
+      [ "$bad" -eq 0 ] || printf 'tcs-git-helpers: %s installed hook file differs from setup: .githooks/%s %s review it, then re-run /tcs-git-helpers:git-setup --update%s\n' \
+        "$warn" "$name" "$em" "$note"
+    done < "$manifest"
+  fi
+  if [ "$unreadable" -gt 0 ]; then
+    printf 'tcs-git-helpers: %s integrity manifest has %s unreadable line(s), not checked %s re-run /tcs-git-helpers:git-setup --update\n' \
+      "$warn" "$unreadable" "$em"
+  fi
+  if [ "$entries" -eq 0 ]; then
+    printf 'tcs-git-helpers: integrity check unavailable %s run /tcs-git-helpers:git-setup --update to enable it\n' "$em"
+    return 0
+  fi
+  # "$dir"/* skips dotfiles on purpose: git never runs one as a hook.
+  for file in "$dir"/*; do
+    [ -f "$file" ] && [ -x "$file" ] || continue
+    name=${file##*/}
+    case "$names" in *" $name "*) continue ;; esac
+    # The name comes from the working tree: every byte outside a plain
+    # file-name set is shown as "?" so it cannot drive the terminal.
+    shown=${name//[!ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789._+-]/?}
+    printf 'tcs-git-helpers: %s executable file not installed by setup: .githooks/%s %s review it; git may run it as a hook\n' \
+      "$warn" "$shown" "$em"
+  done
+  return 0
+}
+# <<< tcs-git-helpers integrity gate <<<
+
+# One ADR-6 skip line for the harness stage (needs no lib).
+_harness_stage_skip() {
+  printf 'tcs-git-helpers: harness check skipped \342\200\224 %s. Inspect the change manually with git log.\n' \
+    "$1" >&2
+}
+
+# Harness check (spec 028 ADR-1, ADR-2), $1 previous HEAD, $2 new HEAD, $3
+# branch flag. Runs in a subshell: a lib that fails to source, an unbound
+# variable or an `exit` ends the subshell, not the hook, and a non-zero
+# status becomes one skip line. The stage's stdout goes to stderr.
+_harness_stage() {
+  local st=0
+  (
+    for _lib in lib-config-parser.sh lib-harness.sh; do
+      if [ ! -f "$_HOOK_DIR/$_lib" ]; then
+        _harness_stage_skip "$_lib missing in .githooks/ (re-run /tcs-git-helpers:git-setup --update)"
+        exit 0
+      fi
+      # shellcheck disable=SC1090
+      . "$_HOOK_DIR/$_lib" || exit $?
+    done
+    # The warning says "by this checkout" and offers `git checkout <prev>`
+    # as the undo (harness_check validates and shortens HARNESS_PREV).
+    HARNESS_OP=checkout
+    HARNESS_PREV=${1:-}
+    export HARNESS_OP HARNESS_PREV
+    _range=$(harness_range_from_checkout "${1:-}" "${2:-}" "${3:-}") || exit $?
+    [ -n "$_range" ] || exit 0
+    set -f
+    # shellcheck disable=SC2086  # split "RANGE a b" / "SKIP <reason>"
+    set -- $_range
+    set +f
+    harness_check "$@"
+  ) 1>&2 || st=$?
+  [ "$st" -eq 0 ] || _harness_stage_skip "internal error (exit $st)"
+  return 0
+}
+
+if [ "$#" -gt 0 ]; then
+  _tcs_integrity_gate "$_HOOK_DIR" 1>&2
+  _harness_stage "$@"
+fi
+exit 0

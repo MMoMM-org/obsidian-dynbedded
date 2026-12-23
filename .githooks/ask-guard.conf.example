@@ -1,4 +1,4 @@
-# tcs-git-helpers ask-guard example (2.6.4) — copy to
+# tcs-git-helpers ask-guard example (2.7.5) — copy to
 # `.githooks/ask-guard.conf` and uncomment the rules this repo needs.
 #
 # With the file in place, Claude Code asks you before a matching Bash command

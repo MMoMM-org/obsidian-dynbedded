@@ -1,6 +1,6 @@
 #!/bin/bash
-# tcs-git-helpers: v2.6.4
-# tcs-git-helpers-bundle: h13
+# tcs-git-helpers: v2.7.5
+# tcs-git-helpers-bundle: h16
 # pre-commit — tcs-git-helpers repo-side safety hook
 #
 # Blocks:
@@ -202,7 +202,9 @@ while IFS= read -r file; do
       FOUND=1
       ;;
     .claude/*.json|.claude/*.jsonl|*/.claude/*.json|*/.claude/*.jsonl)
-      if git show ":$file" 2>/dev/null | grep -Eq -- "$CREDENTIAL_PATTERNS"; then
+      # Process substitution, not a pipe: grep -q stops at the first match, and
+      # under pipefail the SIGPIPE that kills git show would read as no match.
+      if grep -Eq -- "$CREDENTIAL_PATTERNS" < <(git show ":$file" 2>/dev/null); then
         printf '  ✗ Staged file under .claude/ contains a credential-shaped value: %s\n' "$file" >&2
         FOUND=1
       fi

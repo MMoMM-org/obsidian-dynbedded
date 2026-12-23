@@ -1,8 +1,8 @@
-# tcs-git-helpers: v2.6.4
+# tcs-git-helpers: v2.7.5
 
 # .config — Override default behaviors of .githooks/* hooks
 #
-# This file configures pre-commit, pre-push, commit-msg, and post-merge hooks.
+# This file configures pre-commit, pre-push, commit-msg, post-merge, and post-checkout hooks.
 # All settings below are commented out by default (hooks use built-in defaults).
 # Uncomment and customize any key to override its default behavior.
 #
@@ -60,3 +60,13 @@
 # Used by: pre-push
 # Example:
 # TCS_ENABLE_PR_PUSH_CHECK=1
+
+# TCS_ENABLE_HARNESS_CHECK
+# Enable the post-merge / post-checkout warning when a pull, merge or switch changes agent
+# harness files (.claude/settings.json, .mcp.json, CLAUDE.md, ...).
+# 0 = disabled (every run then prints one reminder line); 1 = enabled (default).
+# Read from the commit BEFORE the pull, so a pull cannot switch it off for itself.
+# Paths to add or hide: .githooks/harness-paths (see harness-paths.example).
+# Used by: post-merge, post-checkout
+# Example:
+# TCS_ENABLE_HARNESS_CHECK=1

@@ -1,6 +1,6 @@
 #!/bin/bash
-# tcs-git-helpers: v2.6.4
-# tcs-git-helpers-bundle: h13
+# tcs-git-helpers: v2.7.5
+# tcs-git-helpers-bundle: h16
 # pre-push — tcs-git-helpers repo-side safety hook
 #
 # Blocks pushes to branches whose GitHub PR is CLOSED or MERGED.
