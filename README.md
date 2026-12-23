@@ -98,6 +98,25 @@ e.g.
 ```
 ~~~
 
+### Weekday as relative date 🗓️
+
+Instead of a duration you can name a day of the week after the `|`:
+
+- `DWed` — Wednesday of the current week
+- `D-1Wed` — Wednesday of last week, `D+2Wed` (or `D2Wed`) — Wednesday in two weeks
+
+Day names are the English three-letter abbreviations `Mon`, `Tue`, `Wed`, `Thu`, `Fri`, `Sat`, `Sun`; the leading `D` must be upper case.
+
+e.g.
+~~~
+```dynbedded
+[[{{YYYY-MM-DD|D-1Mon}}#Header is possible too]]
+```
+~~~
+will embed the note of last week's Monday.
+
+The day always lies in the current week (or in the week the offset points to), so `DFri` on a Wednesday is the coming Friday. Which day a week starts on is set by **Week starts on** in the settings: **Obsidian language** (the default — e.g. Monday for German, Sunday for English), **Monday** or **Sunday**. With a week starting on Monday, `DSun` is the coming Sunday; with a week starting on Sunday, it is the past one.
+
 
 ## Header Hierarchy
 
@@ -216,13 +235,6 @@ To match Quoth showing the heading line in a `#section` embed, turn on **Include
 
 Minor gaps: `#-list-item` subpaths are not yet supported, and `line:col` positions are resolved per line (the column is ignored). These do not affect the common `after "# Heading"` / heading-section workflow.
 
-## Possible P+1D features
-PS: No, I won't deliver those features tomorrow 😀
-
-- Name of the day as relative dates, e.g. DWed for this week Wednesday
-- Relative name of the day as relative dates, e.g. D-1Wed for last week Wednesday
-
-
 
 ## Styling
 
@@ -272,7 +284,7 @@ There are some limitations to the plugin (some might be overcome in the future, 
 ## Installing via Obsidian Community Plugins
 
 Just install the plugin via the community plugin dialog as soon as it becomes available. After enabling you are ready to go.
-The settings tab covers silent mode, auto-refresh, default display mode, quote styling, source link, include-heading, and Quoth compatibility — all opt-in and off by default (plus debug logging and a link to my Ko-Fi support). On Obsidian 1.13 and later, every Dynbedded setting can also be found through Obsidian's settings search.
+The settings tab covers silent mode, auto-refresh, default display mode, quote styling, source link, include-heading, week start for weekday dates, and Quoth compatibility — all opt-in and off by default (plus debug logging and a link to my Ko-Fi support). On Obsidian 1.13 and later, every Dynbedded setting can also be found through Obsidian's settings search.
 
 ## Installing via BRAT
 

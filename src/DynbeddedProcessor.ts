@@ -3,6 +3,7 @@ import Dynbedded from "./main";
 import { Anchor, DynbeddedError, EmbedRequest, ParseFn, Selector } from "./EmbedRequest";
 import { createOpenNoteIcon, ErrorLink } from "./ErrorDisplay";
 import { SelectorResolver } from "./SelectorResolver";
+import { firstDayOfWeekFor, parseWeekdayOffset, resolveWeekday } from "./Weekday";
 
 export class DynbeddedProcessor {
     private plugin: Dynbedded;
@@ -200,23 +201,32 @@ export class DynbeddedProcessor {
 
     private getDynamicDate(dynamicDateMatch: RegExpExecArray) {
         let dynamicDateFormat = dynamicDateMatch[1];
-        let duration = window.moment.duration(0);
+        let date = window.moment();
         this.plugin.log("DynamicDateFormat", dynamicDateFormat.includes("|"))
         if (dynamicDateFormat.includes("|")) {
             const offset = dynamicDateFormat.split("|")[1];
             this.plugin.log("Offset", offset);
             dynamicDateFormat = dynamicDateFormat.split("|")[0];
             this.plugin.log("dynamicDateMatch", dynamicDateFormat)
-            if (/^-?\d+$/.test(offset)) {
-                this.plugin.log("Number");
-                duration = window.moment.duration(Number(offset), "days");
+            const weekdayOffset = parseWeekdayOffset(offset);
+            if (weekdayOffset !== null) {
+                this.plugin.log("Weekday", weekdayOffset);
+                const firstDayOfWeek = firstDayOfWeekFor(this.plugin.settings.weekStart, date);
+                date = resolveWeekday(date, weekdayOffset, firstDayOfWeek);
             } else {
-                this.plugin.log("String");
-                duration = window.moment.duration(offset);
+                let duration;
+                if (/^-?\d+$/.test(offset)) {
+                    this.plugin.log("Number");
+                    duration = window.moment.duration(Number(offset), "days");
+                } else {
+                    this.plugin.log("String");
+                    duration = window.moment.duration(offset);
+                }
+                this.plugin.log("Duration", duration);
+                date = date.add(duration);
             }
-            this.plugin.log("Duration", duration);
         }
-        const dynamicDate = window.moment().add(duration).format(dynamicDateFormat);
+        const dynamicDate = date.format(dynamicDateFormat);
         this.plugin.log("DynamicDate", dynamicDate);
         return {dynamicDateFormat, dynamicDate};
     }
