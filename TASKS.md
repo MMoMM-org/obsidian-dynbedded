@@ -16,6 +16,7 @@ Sourced from [GitHub Issues](https://github.com/MMoMM-org/obsidian-dynbedded/iss
 
 | Task | Commit |
 |------|--------|
+| #11 (F-2) — Weekday offsets in date tokens: `{{FORMAT\|DWed}}` = this week's Wednesday, `{{FORMAT\|D-1Wed}}` = last week's. Pipe form only (`{{DWed}}` alone is already a moment format). New setting **Week starts on** (Obsidian language / Monday / Sunday, default follows the moment locale). New `src/Weekday.ts`; first unit tests (`tests/`, `npm test` via `node --test`). | *pending* |
 | #39 — Error messages: `[[target note]]` is now a working link and the open-note icon is shown, so a failed embed can be opened for inspection. Unresolved targets render muted but stay clickable (creates the note). New `src/ErrorDisplay.ts`; `createOpenNoteIcon` shared with the success-path source link. | *pending* |
 ---
 
@@ -41,14 +42,7 @@ Two things to fix:
 
 ## Future Features (P+1D)
 
-### F-2 — Day name as relative date (`DWed`, `D-1Wed`)
-Allow `{{DWed}}` to resolve to this week's Wednesday, and `{{D-1Wed}}` to last week's Wednesday.
-
-**Syntax:** `{{[format]|D[±N][Mon|Tue|Wed|Thu|Fri|Sat|Sun]}}` or as standalone token.
-
-**Implementation:** Pre-processing step in `getDynamicDate()` before moment.js formatting — detect pattern, compute date with `moment().day('Wednesday')` / `moment().subtract(N, 'week').day('Wednesday')`, substitute result.
-
-**Complexity: Low**
+*(none)*
 
 ---
 

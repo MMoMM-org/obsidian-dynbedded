@@ -31,6 +31,7 @@ The test vault is `Dynbedded/` in the repo root. `npm run dev` writes directly i
 | `src/parsers/shared.ts` | `splitTopLevel` / `parseShow` shared by both parsers. |
 | `src/SelectorResolver.ts` | `Selector` → content slice (whole / heading / `#^block` / after / between / multi). |
 | `src/DynbeddedProcessor.ts` | Orchestrator: parse → date-substitute → resolve file → extract → render (block/inline) → attribution. |
+| `src/Weekday.ts` | Pure weekday-offset logic for date tokens (`D[±N]Wed`, #11): parse + resolve against a configurable week start. Unit-tested in `tests/` (`npm test`, `node --test`). |
 | `src/ErrorDisplay.ts` | Error-box rendering: turns the `[[Target]]` in a message into a working link and appends the shared open-note icon (#39). Owns `createOpenNoteIcon`, reused by the success-path source link. |
 | `src/DynbeddedSettingTab.ts` | Settings UI (silent mode, auto-refresh, default display, render quoth blocks, debug logging). |
 | `src/commands/CopyReference.ts` | Builds an `EmbedRequest` from the editor selection/cursor (#29). |
@@ -56,7 +57,7 @@ showSourceLink: true   # link icon to the source note (true|false, overrides set
 ```
 ````
 
-- `{{format}}` — replaced with `moment().format(format)`, supports ISO duration or day offsets via `|` (e.g. `{{YYYY-MM-DD|-1}}` = yesterday); applies to the filename and to text anchors
+- `{{format}}` — replaced with `moment().format(format)`, supports ISO duration, day offsets or weekday offsets via `|` (e.g. `{{YYYY-MM-DD|-1}}` = yesterday, `{{YYYY-MM-DD|D-1Wed}}` = last week's Wednesday, week start from the `weekStart` setting); applies to the filename and to text anchors
 - `#Header` — extracts only the content under that heading (until the next heading); `after:` instead runs to end of file
 - The opt-in `quoth` front-end (`renderQuothBlocks`) maps `path` / `ranges` / `join` / `display` / `show` onto the same model — see the Quoth replacement spec under `docs/XDD/specs/001-quoth-replacement/`.
 

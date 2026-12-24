@@ -1,5 +1,6 @@
 import { App, Notice, PluginSettingTab, requireApiVersion, Setting, SettingDefinitionItem, TextComponent } from 'obsidian';
 import Dynbedded from './main';
+import { WeekStart } from './Weekday';
 
 
 export type DisplayMode = 'embedded' | 'inline';
@@ -14,6 +15,7 @@ export interface DynbeddedSettings {
 	quoteStyle: boolean;
 	showSourceLink: boolean;
 	includeHeading: boolean;
+	weekStart: WeekStart;
 }
 
 type SettingKey = keyof DynbeddedSettings;
@@ -28,6 +30,13 @@ export const DEFAULT_SETTINGS: DynbeddedSettings = {
 	quoteStyle: false,
 	showSourceLink: false,
 	includeHeading: false,
+	weekStart: 'locale',
+};
+
+const WEEK_START_OPTIONS: Record<WeekStart, string> = {
+	locale: 'Obsidian language',
+	monday: 'Monday',
+	sunday: 'Sunday',
 };
 
 const REFRESH_INTERVAL_MIN = 10;
@@ -45,6 +54,10 @@ const TEXT = {
 	showSourceLinkDesc: 'Add a small link icon to each embed that opens the original note.',
 	includeHeadingName: 'Include heading in section',
 	includeHeadingDesc: 'When embedding a "#heading" section, also render the heading line itself. Off keeps the original behaviour of starting below the heading. Does not affect "after:" ranges.',
+	weekStartName: 'Week starts on',
+	weekStartDesc: 'First day of the week for weekday offsets such as {{YYYY-MM-DD|DWed}} (Wednesday of this week) '
+		+ 'or {{YYYY-MM-DD|D-1Wed}} (Wednesday of last week). "Obsidian language" uses the week start '
+		+ 'of the language Obsidian is set to.',
 	autoRefreshName: 'Enable auto-refresh',
 	autoRefreshDesc: 'Automatically re-render dynbedded blocks at a set interval. Changes take effect when the note is reopened.',
 	intervalName: 'Refresh interval (seconds)',
@@ -74,6 +87,7 @@ const LOG_LABELS: Record<SettingKey, string> = {
 	quoteStyle: 'Quote Style',
 	showSourceLink: 'Show Source Link',
 	includeHeading: 'Include Heading',
+	weekStart: 'Week Start',
 };
 
 
@@ -177,6 +191,17 @@ export class DynbeddedSettingTab extends PluginSettingTab {
 						name: TEXT.includeHeadingName,
 						desc: this.describeWithOverride(TEXT.includeHeadingDesc, 'includeHeading'),
 						control: { type: 'toggle', key: 'includeHeading', defaultValue: DEFAULT_SETTINGS.includeHeading },
+					},
+					{
+						name: TEXT.weekStartName,
+						desc: TEXT.weekStartDesc,
+						aliases: ['weekday', 'monday', 'sunday', 'date'],
+						control: {
+							type: 'dropdown',
+							key: 'weekStart',
+							defaultValue: DEFAULT_SETTINGS.weekStart,
+							options: WEEK_START_OPTIONS,
+						},
 					},
 					{
 						name: TEXT.autoRefreshName,
@@ -312,6 +337,20 @@ export class DynbeddedSettingTab extends PluginSettingTab {
 					this.plugin.settings.includeHeading = value;
 					await this.plugin.saveSettings();
 				})
+			);
+
+		new Setting(containerEl)
+			.setName(TEXT.weekStartName)
+			.setDesc(TEXT.weekStartDesc)
+			.addDropdown(dropdown =>
+				dropdown
+					.addOptions(WEEK_START_OPTIONS)
+					.setValue(this.plugin.settings.weekStart)
+					.onChange(async value => {
+						this.plugin.log("Week Start", value);
+						this.plugin.settings.weekStart = value as WeekStart;
+						await this.plugin.saveSettings();
+					})
 			);
 
 		let intervalSetting: Setting;
