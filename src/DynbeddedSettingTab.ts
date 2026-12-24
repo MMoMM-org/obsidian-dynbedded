@@ -1,4 +1,4 @@
-import { App, Notice, PluginSettingTab, requireApiVersion, Setting, SettingDefinitionItem, TextComponent } from 'obsidian';
+import { App, Notice, PluginSettingTab, SettingDefinitionItem } from 'obsidian';
 import Dynbedded from './main';
 import { WeekStart } from './Weekday';
 
@@ -42,7 +42,6 @@ const WEEK_START_OPTIONS: Record<WeekStart, string> = {
 const REFRESH_INTERVAL_MIN = 10;
 const REFRESH_INTERVAL_MAX = 3600;
 
-// Shared by the declarative (Obsidian 1.13+) and the imperative (older Obsidian) render paths.
 const TEXT = {
 	silentModeName: 'Enable silent mode',
 	silentModeDesc: 'When enabled, missing files or headers render as empty blocks instead of showing an error message.',
@@ -62,7 +61,6 @@ const TEXT = {
 	autoRefreshDesc: 'Automatically re-render dynbedded blocks at a set interval. Changes take effect when the note is reopened.',
 	intervalName: 'Refresh interval (seconds)',
 	intervalDescEnabled: `How often to re-render dynbedded blocks (${REFRESH_INTERVAL_MIN}–${REFRESH_INTERVAL_MAX} seconds).`,
-	intervalDescDisabled: `Enable Auto-Refresh above to change this value (${REFRESH_INTERVAL_MIN}–${REFRESH_INTERVAL_MAX} seconds).`,
 	intervalInvalid: `Enter a whole number between ${REFRESH_INTERVAL_MIN} and ${REFRESH_INTERVAL_MAX}.`,
 	renderQuothName: 'Render quoth blocks',
 	renderQuothDesc: 'Also render code blocks written for the deprecated Quoth plugin. '
@@ -76,7 +74,7 @@ const TEXT = {
 	headingLogging: 'Logging',
 };
 
-// Code-block-key → label used in the debug log, matching the imperative path's log lines.
+// Code-block-key → label used in the debug log.
 const LOG_LABELS: Record<SettingKey, string> = {
 	debugLogging: 'Debug Logging',
 	silentMode: 'Silent Mode',
@@ -97,6 +95,7 @@ export class DynbeddedSettingTab extends PluginSettingTab {
 	constructor(app: App, plugin: Dynbedded) {
 		super(app, plugin);
 		this.plugin = plugin;
+		this.icon = 'file-input';
 	}
 
 	// Base description plus a "per-block override" note that renders the
@@ -142,9 +141,8 @@ export class DynbeddedSettingTab extends PluginSettingTab {
 	}
 
 	/**
-	 * Declarative settings (Obsidian 1.13+): rendered by Obsidian and indexed
-	 * by the global settings search. Older Obsidian versions ignore this and
-	 * call display() instead.
+	 * Declarative settings: rendered by Obsidian and indexed by the global
+	 * settings search. The banner is the first row and stays out of search.
 	 */
 	getSettingDefinitions(): SettingDefinitionItem<SettingKey>[] {
 		return [
@@ -249,7 +247,7 @@ export class DynbeddedSettingTab extends PluginSettingTab {
 		];
 	}
 
-	// Persist through the plugin's saveSettings() and keep the side effects of the imperative path.
+	// Persist through the plugin's saveSettings() and apply per-setting side effects.
 	async setControlValue(key: string, value: unknown): Promise<void> {
 		const settingKey = key as SettingKey;
 		this.plugin.log(LOG_LABELS[settingKey] ?? key, value);
@@ -257,170 +255,11 @@ export class DynbeddedSettingTab extends PluginSettingTab {
 		await this.plugin.saveSettings();
 
 		if (settingKey === 'autoRefresh') {
-			// Re-evaluates the interval's `disabled` predicate. Only the declarative
-			// path (1.13+) calls setControlValue; the guard makes that explicit.
-			if (requireApiVersion('1.13.0')) {
-				this.refreshDomState();
-			}
+			// Re-evaluates the interval's `disabled` predicate.
+			this.refreshDomState();
 		} else if (settingKey === 'renderQuothBlocks') {
 			new Notice(TEXT.renderQuothNotice);
 		}
-	}
-
-	/**
-	 * Imperative fallback for Obsidian < 1.13, which does not know
-	 * getSettingDefinitions(). Newer versions never call this.
-	 */
-	display(): void {
-		const { containerEl } = this;
-
-		containerEl.empty();
-
-		this.renderBanner(containerEl);
-
-		new Setting(containerEl).setName(TEXT.headingEmbedding).setHeading();
-
-		new Setting(containerEl)
-			.setName(TEXT.silentModeName)
-			.setDesc(TEXT.silentModeDesc)
-			.addToggle(toggle =>
-				toggle.setValue(this.plugin.settings.silentMode).onChange(async value => {
-					this.plugin.log("Silent Mode", value)
-					this.plugin.settings.silentMode = value;
-					await this.plugin.saveSettings();
-				})
-			);
-
-		new Setting(containerEl)
-			.setName(TEXT.defaultDisplayName)
-			.setDesc(TEXT.defaultDisplayDesc)
-			.addDropdown(dropdown =>
-				dropdown
-					.addOption('embedded', 'Embedded (block)')
-					.addOption('inline', 'Inline')
-					.setValue(this.plugin.settings.defaultDisplay)
-					.onChange(async value => {
-						this.plugin.log("Default Display", value);
-						this.plugin.settings.defaultDisplay = value as DisplayMode;
-						await this.plugin.saveSettings();
-					})
-			);
-
-		new Setting(containerEl)
-			.setName(TEXT.quoteStyleName)
-			.setDesc(this.describeWithOverride(TEXT.quoteStyleDesc, 'quoteStyle'))
-			.addToggle(toggle =>
-				toggle.setValue(this.plugin.settings.quoteStyle).onChange(async value => {
-					this.plugin.log("Quote Style", value);
-					this.plugin.settings.quoteStyle = value;
-					await this.plugin.saveSettings();
-				})
-			);
-
-		new Setting(containerEl)
-			.setName(TEXT.showSourceLinkName)
-			.setDesc(this.describeWithOverride(TEXT.showSourceLinkDesc, 'showSourceLink'))
-			.addToggle(toggle =>
-				toggle.setValue(this.plugin.settings.showSourceLink).onChange(async value => {
-					this.plugin.log("Show Source Link", value);
-					this.plugin.settings.showSourceLink = value;
-					await this.plugin.saveSettings();
-				})
-			);
-
-		new Setting(containerEl)
-			.setName(TEXT.includeHeadingName)
-			.setDesc(this.describeWithOverride(TEXT.includeHeadingDesc, 'includeHeading'))
-			.addToggle(toggle =>
-				toggle.setValue(this.plugin.settings.includeHeading).onChange(async value => {
-					this.plugin.log("Include Heading", value);
-					this.plugin.settings.includeHeading = value;
-					await this.plugin.saveSettings();
-				})
-			);
-
-		new Setting(containerEl)
-			.setName(TEXT.weekStartName)
-			.setDesc(TEXT.weekStartDesc)
-			.addDropdown(dropdown =>
-				dropdown
-					.addOptions(WEEK_START_OPTIONS)
-					.setValue(this.plugin.settings.weekStart)
-					.onChange(async value => {
-						this.plugin.log("Week Start", value);
-						this.plugin.settings.weekStart = value as WeekStart;
-						await this.plugin.saveSettings();
-					})
-			);
-
-		let intervalSetting: Setting;
-		let intervalText: TextComponent;
-
-		const applyIntervalDisabled = (disabled: boolean) => {
-			intervalText.setDisabled(disabled);
-			intervalSetting.setDisabled(disabled);
-			intervalSetting.setDesc(disabled ? TEXT.intervalDescDisabled : TEXT.intervalDescEnabled);
-			intervalText.inputEl.toggleClass('dynbedded-disabled-input', disabled);
-		};
-
-		new Setting(containerEl)
-			.setName(TEXT.autoRefreshName)
-			.setDesc(TEXT.autoRefreshDesc)
-			.addToggle(toggle =>
-				toggle.setValue(this.plugin.settings.autoRefresh).onChange(async value => {
-					this.plugin.log("Auto Refresh", value);
-					this.plugin.settings.autoRefresh = value;
-					await this.plugin.saveSettings();
-					applyIntervalDisabled(!value);
-				})
-			);
-
-		intervalSetting = new Setting(containerEl)
-			.setName(TEXT.intervalName)
-			.addText(text => {
-				intervalText = text;
-				text.setValue(String(this.plugin.settings.refreshIntervalSeconds));
-				const persistInterval = async () => {
-					const parsed = parseInt(text.getValue(), 10);
-					const clamped = isNaN(parsed) ? this.plugin.settings.refreshIntervalSeconds
-					                              : Math.max(REFRESH_INTERVAL_MIN, Math.min(REFRESH_INTERVAL_MAX, parsed));
-					this.plugin.settings.refreshIntervalSeconds = clamped;
-					await this.plugin.saveSettings();
-					text.setValue(String(clamped));
-				};
-				// Save and clamp only when the user leaves the field
-				text.inputEl.addEventListener('blur', () => { void persistInterval(); });
-			});
-		applyIntervalDisabled(!this.plugin.settings.autoRefresh);
-
-		new Setting(containerEl).setName(TEXT.headingQuoth).setHeading();
-
-		new Setting(containerEl)
-			.setName(TEXT.renderQuothName)
-			.setDesc(TEXT.renderQuothDesc)
-			.addToggle(toggle =>
-				toggle.setValue(this.plugin.settings.renderQuothBlocks).onChange(async value => {
-					this.plugin.log("Render Quoth Blocks", value);
-					this.plugin.settings.renderQuothBlocks = value;
-					await this.plugin.saveSettings();
-					new Notice(TEXT.renderQuothNotice);
-				})
-			);
-
-// Leave this alone!
-		containerEl.createEl('hr');
-		new Setting(containerEl).setName(TEXT.headingLogging).setHeading();
-
-		new Setting(containerEl)
-			.setName(TEXT.debugLoggingName)
-			.setDesc(TEXT.debugLoggingDesc)
-			.addToggle(toggle =>
-				toggle.setValue(this.plugin.settings.debugLogging).onChange(async value => {
-					this.plugin.log("Debug Logging", value)
-					this.plugin.settings.debugLogging = value;
-					await this.plugin.saveSettings();
-				})
-			);
 	}
 }
 

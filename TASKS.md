@@ -16,8 +16,7 @@ Sourced from [GitHub Issues](https://github.com/MMoMM-org/obsidian-dynbedded/iss
 
 | Task | Commit |
 |------|--------|
-| #11 (F-2) — Weekday offsets in date tokens: `{{FORMAT\|DWed}}` = this week's Wednesday, `{{FORMAT\|D-1Wed}}` = last week's. Pipe form only (`{{DWed}}` alone is already a moment format). New setting **Week starts on** (Obsidian language / Monday / Sunday, default follows the moment locale). New `src/Weekday.ts`; first unit tests (`tests/`, `npm test` via `node --test`). | *pending* |
-| #39 — Error messages: `[[target note]]` is now a working link and the open-note icon is shown, so a failed embed can be opened for inspection. Unresolved targets render muted but stay clickable (creates the note). New `src/ErrorDisplay.ts`; `createOpenNoteIcon` shared with the success-path source link. | *pending* |
+| #55 — `minAppVersion` raised 1.4.0 → **1.15.0**; settings tab is declarative only (`display()` fallback, `requireApiVersion` guard and the `.dynbedded-disabled-input` CSS removed); settings sidebar icon `file-input`. `browserslist` floor kept at `chrome 114` (Chromium follows the installer, not the app version). | *pending* |
 ---
 
 ## Technical Debt
@@ -46,12 +45,24 @@ Two things to fix:
 
 ---
 
+## Done (released in v1.8.0)
+
+| Task | Commit |
+|------|--------|
+| #11 (F-2) — Weekday offsets in date tokens: `{{FORMAT\|DWed}}` = this week's Wednesday, `{{FORMAT\|D-1Wed}}` = last week's. Pipe form only (`{{DWed}}` alone is already a moment format). New setting **Week starts on** (Obsidian language / Monday / Sunday, default follows the moment locale). New `src/Weekday.ts`; first unit tests (`tests/`, `npm test` via `node --test`). | `bad2478` (PR #83) |
+
 ## Done (released in v1.7.0)
 
 | Task | Commit |
 |------|--------|
 | Scorecard warning — settings tab implements `getSettingDefinitions()` (declarative settings API) so settings appear in Obsidian 1.13+ settings search; `display()` kept as fallback for 1.4–1.12. `obsidian` typings bumped to 1.14.4. (PR #49) | `5837d02` |
 | `npm run live:open` — throw-away Obsidian instance (temp profile + temp vault copy) for manual testing, adapted from obsidian-manabi; docs in `docs/live-testing.md` (PR #50) | `3fe3ed0` |
+
+## Done (released in v1.6.2)
+
+| Task | Commit |
+|------|--------|
+| #39 — Error messages: `[[target note]]` is now a working link and the open-note icon is shown, so a failed embed can be opened for inspection. Unresolved targets render muted but stay clickable (creates the note). New `src/ErrorDisplay.ts`; `createOpenNoteIcon` shared with the success-path source link. | `b7de3f8` |
 
 ## Done (released in v1.6.0)
 

@@ -19,7 +19,7 @@ It prints the vault path and the Obsidian log path and stays open until you quit
 
 | Variable | Default | Effect |
 |----------|---------|--------|
-| `OBSIDIAN_BIN` | `/Applications/Obsidian.app/Contents/MacOS/Obsidian` | The Obsidian executable. Point it at another installer (e.g. `/Applications/Obsidian-1.12.app/Contents/MacOS/Obsidian`) to run another app version, for example to check the `display()` fallback on Obsidian < 1.13. |
+| `OBSIDIAN_BIN` | `/Applications/Obsidian.app/Contents/MacOS/Obsidian` | The Obsidian executable. Point it at another installer (e.g. `/Applications/Obsidian-1.12.app/Contents/MacOS/Obsidian`) to run another app version (it must not be older than the plugin's `minAppVersion`, 1.15.0). |
 | `OBSIDIAN_EXPECT_VERSION` | unset | The launch fails unless Obsidian reports this version, for example `1.15.0`. |
 | `DYNBEDDED_PLUGIN_DIR` | `build/` | Folder the plugin files (`main.js`, `manifest.json`, `styles.css`) are copied from. |
 
