@@ -1,3 +1,9 @@
+## [1.9.0](https://github.com/MMoMM-org/obsidian-dynbedded/compare/1.8.0...1.9.0) (2026-12-24)
+
+### Features
+
+* declarative-only settings tab with sidebar icon ([#84](https://github.com/MMoMM-org/obsidian-dynbedded/issues/84)) ([37910a0](https://github.com/MMoMM-org/obsidian-dynbedded/commit/37910a026db59e10e6bea9bad79ef9977bd43f5e)), closes [#55](https://github.com/MMoMM-org/obsidian-dynbedded/issues/55)
+
 ## [1.8.0](https://github.com/MMoMM-org/obsidian-dynbedded/compare/1.7.0...1.8.0) (2026-12-24)
 
 ### Features
