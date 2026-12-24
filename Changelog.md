@@ -1,3 +1,9 @@
+## [1.8.0](https://github.com/MMoMM-org/obsidian-dynbedded/compare/1.7.0...1.8.0) (2026-12-24)
+
+### Features
+
+* weekday offsets in date tokens ([#83](https://github.com/MMoMM-org/obsidian-dynbedded/issues/83)) ([bad2478](https://github.com/MMoMM-org/obsidian-dynbedded/commit/bad2478fd3d2f7b44e6708bfaeba8f9f02c15622)), closes [#11](https://github.com/MMoMM-org/obsidian-dynbedded/issues/11)
+
 ## [1.7.0](https://github.com/MMoMM-org/obsidian-dynbedded/compare/1.6.3...1.7.0) (2026-11-20)
 
 ### Features
