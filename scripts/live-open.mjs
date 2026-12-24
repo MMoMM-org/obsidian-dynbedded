@@ -40,7 +40,7 @@ const openSettings = (id) => {
 	return true;
 };
 
-/** What `--smoke` reports: the plugin version and whether the settings tab is declarative (1.13+). */
+/** What `--smoke` reports: the plugin version and how many declarative setting definitions the tab returns. */
 const status = (id) => {
 	const plugin = app.plugins.plugins[id];
 	const tab = (app.setting?.pluginTabs ?? []).find((t) => t.id === id);

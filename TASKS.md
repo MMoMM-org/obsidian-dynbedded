@@ -16,6 +16,7 @@ Sourced from [GitHub Issues](https://github.com/MMoMM-org/obsidian-dynbedded/iss
 
 | Task | Commit |
 |------|--------|
+| #55 — `minAppVersion` raised 1.4.0 → **1.15.0**; settings tab is declarative only (`display()` fallback, `requireApiVersion` guard and the `.dynbedded-disabled-input` CSS removed); settings sidebar icon `file-input`. `browserslist` floor kept at `chrome 114` (Chromium follows the installer, not the app version). | *pending* |
 | #11 (F-2) — Weekday offsets in date tokens: `{{FORMAT\|DWed}}` = this week's Wednesday, `{{FORMAT\|D-1Wed}}` = last week's. Pipe form only (`{{DWed}}` alone is already a moment format). New setting **Week starts on** (Obsidian language / Monday / Sunday, default follows the moment locale). New `src/Weekday.ts`; first unit tests (`tests/`, `npm test` via `node --test`). | *pending* |
 | #39 — Error messages: `[[target note]]` is now a working link and the open-note icon is shown, so a failed embed can be opened for inspection. Unresolved targets render muted but stay clickable (creates the note). New `src/ErrorDisplay.ts`; `createOpenNoteIcon` shared with the success-path source link. | *pending* |
 ---
