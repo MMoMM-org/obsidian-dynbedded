@@ -30,6 +30,7 @@ export class DynbeddedProcessor {
             request = parse(source, {
                 display: this.plugin.settings.defaultDisplay,
                 includeHeading: this.plugin.settings.includeHeading,
+                headerIgnoreCase: this.plugin.settings.headerIgnoreCase,
                 quoteStyle: this.plugin.settings.quoteStyle,
                 showSourceLink: this.plugin.settings.showSourceLink,
             });

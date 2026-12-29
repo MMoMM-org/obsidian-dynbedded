@@ -7,6 +7,7 @@ import { parseShow } from './shared';
 //   [[File]]                     → whole-file embed
 //   [[File#Header]]              → heading-section embed (ends at next heading)
 //   headerHierarchy: true        → section ends at equal/higher heading only
+//   headerIgnoreCase: true|false → #Header also matches regardless of letter case (#87)
 //   after: "text"                → from the anchor line (exclusive) to end of file (#26)
 //   from: "text" / to: "text"    → text-anchored range, both ends inclusive (#26)
 //
@@ -19,6 +20,7 @@ const FROM = /^from:\s*"(.*)"\s*$/m;
 const TO = /^to:\s*"(.*)"\s*$/m;
 const DISPLAY = /^display:\s*(embedded|inline)\s*$/m;
 const SHOW = /^show:\s*(.*)$/m;
+const HEADER_IGNORE_CASE = /^headerIgnoreCase:\s*(true|false)\s*$/m;
 const INCLUDE_HEADING = /^includeHeading:\s*(true|false)\s*$/m;
 const QUOTE_STYLE = /^quoteStyle:\s*(true|false)\s*$/m;
 const SHOW_SOURCE_LINK = /^showSourceLink:\s*(true|false)\s*$/m;
@@ -40,6 +42,7 @@ export function parseDynbedded(source: string, defaults: ParserDefaults = DEFAUL
     const displayMatch = DISPLAY.exec(source);
     const showMatch = SHOW.exec(source);
     const includeHeadingMatch = INCLUDE_HEADING.exec(source);
+    const headerIgnoreCaseMatch = HEADER_IGNORE_CASE.exec(source);
     const quoteStyleMatch = QUOTE_STYLE.exec(source);
     const showSourceLinkMatch = SHOW_SOURCE_LINK.exec(source);
 
@@ -50,6 +53,7 @@ export function parseDynbedded(source: string, defaults: ParserDefaults = DEFAUL
         attribution: showMatch ? parseShow(showMatch[1]) : [],
         headerHierarchy: HEADER_HIERARCHY.test(source),
         includeHeading: includeHeadingMatch ? includeHeadingMatch[1] === 'true' : defaults.includeHeading,
+        headerIgnoreCase: headerIgnoreCaseMatch ? headerIgnoreCaseMatch[1] === 'true' : defaults.headerIgnoreCase,
         quoteStyle: quoteStyleMatch ? quoteStyleMatch[1] === 'true' : defaults.quoteStyle,
         showSourceLink: showSourceLinkMatch ? showSourceLinkMatch[1] === 'true' : defaults.showSourceLink,
         join: DEFAULT_JOIN,

@@ -44,6 +44,7 @@ function baseRequest(fileName: string, selector: Selector): EmbedRequest {
         attribution: [],
         headerHierarchy: false,
         includeHeading: false,
+        headerIgnoreCase: false,
         quoteStyle: false,
         showSourceLink: false,
         join: ' ... ',

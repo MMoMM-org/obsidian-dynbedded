@@ -16,26 +16,13 @@ Sourced from [GitHub Issues](https://github.com/MMoMM-org/obsidian-dynbedded/iss
 
 | Task | Commit |
 |------|--------|
-| #55 — `minAppVersion` raised 1.4.0 → **1.15.0**; settings tab is declarative only (`display()` fallback, `requireApiVersion` guard and the `.dynbedded-disabled-input` CSS removed); settings sidebar icon `file-input`. `browserslist` floor kept at `chrome 114` (Chromium follows the installer, not the app version). | *pending* |
+| #87 — Opt-in case-insensitive `#Header` matching: setting **Ignore case in heading links** (default off) + per-block `headerIgnoreCase: true\|false`; exact match keeps priority, text anchors unaffected | *pending* |
+
 ---
 
 ## Technical Debt
 
-### TD-6 — Auto-close issues and apply labels on release
-
-Issues are currently closed manually after a release. Issue #9 was closed automatically because its commit contained `fixes #9` — the others only had `(#N)` in brackets, which GitHub doesn't recognise as a closing keyword.
-
-Two things to fix:
-
-1. **Commit convention:** Always use `closes #N` or `fixes #N` in commit messages (not just `(#N)`) so GitHub closes the issue automatically on merge to main.
-
-2. **Released label:** Add a workflow step (or semantic-release plugin) that applies a `released` / `fixed` label to all issues closed by a release. Options:
-   - [`semantic-release/github`](https://github.com/semantic-release/github) plugin already supports `successComment` and `releasedLabels` config — check if it's wired up in `.releaserc` or `package.json`
-   - Alternatively, a small post-release GitHub Actions step using `gh issue edit --add-label released`
-
-**Where:** `.github/workflows/release.yml`, commit message convention, optional `.releaserc`
-
-**Complexity: XS–S**
+*(none)*
 
 ---
 
@@ -44,6 +31,12 @@ Two things to fix:
 *(none)*
 
 ---
+
+## Done (released in v1.9.0)
+
+| Task | Commit |
+|------|--------|
+| #55 — `minAppVersion` raised 1.4.0 → **1.15.0**; settings tab is declarative only (`display()` fallback, `requireApiVersion` guard and the `.dynbedded-disabled-input` CSS removed); settings sidebar icon `file-input`. `browserslist` floor kept at `chrome 114` (Chromium follows the installer, not the app version). | `37910a0` (PR #84) |
 
 ## Done (released in v1.8.0)
 
