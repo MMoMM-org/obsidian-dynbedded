@@ -31,6 +31,7 @@ The test vault is `Dynbedded/` in the repo root. `npm run dev` writes directly i
 | `src/parsers/shared.ts` | `splitTopLevel` / `parseShow` shared by both parsers. |
 | `src/SelectorResolver.ts` | `Selector` → content slice (whole / heading / `#^block` / after / between / multi). |
 | `src/DynbeddedProcessor.ts` | Orchestrator: parse → date-substitute → resolve file → extract → render (block/inline) → attribution. |
+| `src/HeadingMatch.ts` | Pure `#Header` lookup: exact match first, opt-in case-insensitive fallback (`headerIgnoreCase`, #87). Unit-tested in `tests/`. |
 | `src/Weekday.ts` | Pure weekday-offset logic for date tokens (`D[±N]Wed`, #11): parse + resolve against a configurable week start. Unit-tested in `tests/` (`npm test`, `node --test`). |
 | `src/ErrorDisplay.ts` | Error-box rendering: turns the `[[Target]]` in a message into a working link and appends the shared open-note icon (#39). Owns `createOpenNoteIcon`, reused by the success-path source link. |
 | `src/DynbeddedSettingTab.ts` | Settings UI, declarative only (`getSettingDefinitions()`, no `display()` fallback since `minAppVersion` 1.15.0, #55): banner row, embedding options incl. week start, quoth, debug logging. |
@@ -52,6 +53,7 @@ display: inline        # embedded (default) | inline
 show: title, author    # attribution footer
 includeHeading: true   # render the heading line in a #header section (overrides setting default)
 headerHierarchy: true  # section ends at equal/higher heading only
+headerIgnoreCase: true # #Header falls back to a case-insensitive match (true|false, overrides setting default)
 quoteStyle: true       # quote-style accent + indent (true|false, overrides setting default)
 showSourceLink: true   # link icon to the source note (true|false, overrides setting default)
 ```

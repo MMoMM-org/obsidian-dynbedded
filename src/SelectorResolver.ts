@@ -1,6 +1,7 @@
 import { App, resolveSubpath, TFile } from 'obsidian';
 import { Anchor, DynbeddedError, EmbedRequest, Selector } from './EmbedRequest';
 import Dynbedded from './main';
+import { findHeadingIndex } from './HeadingMatch';
 
 // Turns an EmbedRequest's Selector into the slice of file content to render.
 //   whole    — entire file
@@ -86,7 +87,7 @@ export class SelectorResolver {
         return text.split('\n');
     }
 
-    // Heading subpaths keep the historical exact-match behaviour. Block subpaths
+    // Heading subpaths match exactly, unless headerIgnoreCase (#87) allows a case-insensitive fallback. Block subpaths
     // (#^id) are resolved via Obsidian's own subpath resolver. List-item subpaths
     // (#-…) fall through to the heading path (and surface as "not found").
     private async resolveSubpath(file: TFile, subpath: string, request: EmbedRequest): Promise<string> {
@@ -121,33 +122,28 @@ export class SelectorResolver {
         }
         this.plugin.log('Headings', headings);
 
-        let position: { start: number; end: number } | undefined;
-        for (let i = 0; i < headings.length; i++) {
-            const heading = headings[i];
-            this.plugin.log('Heading', heading);
-            if (heading.heading == header) {
-                position = {
-                    start: heading.position.start.line,
-                    end: (() => {
-                        if (!request.headerHierarchy) {
-                            // existing behaviour: stop at next heading of any level
-                            return i == headings.length - 1 ? -1 : headings[i + 1].position.start.line;
-                        }
-                        // #2: stop only at heading of equal or higher level (lower or equal level number)
-                        for (let j = i + 1; j < headings.length; j++) {
-                            if (headings[j].level <= heading.level) {
-                                return headings[j].position.start.line;
-                            }
-                        }
-                        return -1; // no equal/higher heading found → rest of file
-                    })(),
-                };
-                break; // #5: stop after first match
-            }
-        }
-        if (position === undefined) {
+        const i = findHeadingIndex(headings, header, request.headerIgnoreCase);
+        if (i === -1) {
             throw new DynbeddedError('Header "' + header + '" not found in [[' + request.fileName + ']]');
         }
+        const heading = headings[i];
+        this.plugin.log('Heading', heading);
+        const position = {
+            start: heading.position.start.line,
+            end: (() => {
+                if (!request.headerHierarchy) {
+                    // existing behaviour: stop at next heading of any level
+                    return i == headings.length - 1 ? -1 : headings[i + 1].position.start.line;
+                }
+                // #2: stop only at heading of equal or higher level (lower or equal level number)
+                for (let j = i + 1; j < headings.length; j++) {
+                    if (headings[j].level <= heading.level) {
+                        return headings[j].position.start.line;
+                    }
+                }
+                return -1; // no equal/higher heading found → rest of file
+            })(),
+        };
         // includeHeading (opt-in, per-block or settings default) keeps the heading line.
         const startLine = request.includeHeading ? position.start : position.start + 1;
         return this.sliceLines(file, startLine, position.end);

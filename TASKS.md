@@ -17,6 +17,8 @@ Sourced from [GitHub Issues](https://github.com/MMoMM-org/obsidian-dynbedded/iss
 | Task | Commit |
 |------|--------|
 | #55 — `minAppVersion` raised 1.4.0 → **1.15.0**; settings tab is declarative only (`display()` fallback, `requireApiVersion` guard and the `.dynbedded-disabled-input` CSS removed); settings sidebar icon `file-input`. `browserslist` floor kept at `chrome 114` (Chromium follows the installer, not the app version). | *pending* |
+| #87 — Opt-in case-insensitive `#Header` matching: setting **Ignore case in heading links** (default off) + per-block `headerIgnoreCase: true\|false`; exact match keeps priority, text anchors unaffected | *pending* |
+
 ---
 
 ## Technical Debt

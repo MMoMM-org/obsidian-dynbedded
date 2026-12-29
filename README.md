@@ -201,6 +201,15 @@ includeHeading: true
 ```
 ~~~
 
+- **Ignore case in heading links** — when a `#Heading` link has no exact match, also accept a heading that differs only in upper and lower case (`[[MyNote#todo]]` finds `## TODO`). An exact match always wins; if several headings match regardless of case, the first one in the note is used. This does not affect `after:`, `from:` or `to:` anchors. A block can override the setting with `headerIgnoreCase: true` or `headerIgnoreCase: false`:
+
+~~~
+```dynbedded
+[[MyNote#todo]]
+headerIgnoreCase: true
+```
+~~~
+
 ## Error messages
 
 When a block cannot be resolved — a missing header being the common case — the error message links to the note the block points at, so you can open it and check the actual headings without leaving the page:

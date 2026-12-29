@@ -15,6 +15,7 @@ export interface DynbeddedSettings {
 	quoteStyle: boolean;
 	showSourceLink: boolean;
 	includeHeading: boolean;
+	headerIgnoreCase: boolean;
 	weekStart: WeekStart;
 }
 
@@ -30,6 +31,7 @@ export const DEFAULT_SETTINGS: DynbeddedSettings = {
 	quoteStyle: false,
 	showSourceLink: false,
 	includeHeading: false,
+	headerIgnoreCase: false,
 	weekStart: 'locale',
 };
 
@@ -53,6 +55,8 @@ const TEXT = {
 	showSourceLinkDesc: 'Add a small link icon to each embed that opens the original note.',
 	includeHeadingName: 'Include heading in section',
 	includeHeadingDesc: 'When embedding a "#heading" section, also render the heading line itself. Off keeps the original behaviour of starting below the heading. Does not affect "after:" ranges.',
+	headerIgnoreCaseName: 'Ignore case in heading links',
+	headerIgnoreCaseDesc: 'When a "#heading" link has no exact match, also accept a heading that differs only in upper and lower case. An exact match always wins. Does not affect "after:", "from:" or "to:" anchors.',
 	weekStartName: 'Week starts on',
 	weekStartDesc: 'First day of the week for weekday offsets such as {{YYYY-MM-DD|DWed}} (Wednesday of this week) '
 		+ 'or {{YYYY-MM-DD|D-1Wed}} (Wednesday of last week). "Obsidian language" uses the week start '
@@ -85,6 +89,7 @@ const LOG_LABELS: Record<SettingKey, string> = {
 	quoteStyle: 'Quote Style',
 	showSourceLink: 'Show Source Link',
 	includeHeading: 'Include Heading',
+	headerIgnoreCase: 'Header Ignore Case',
 	weekStart: 'Week Start',
 };
 
@@ -189,6 +194,12 @@ export class DynbeddedSettingTab extends PluginSettingTab {
 						name: TEXT.includeHeadingName,
 						desc: this.describeWithOverride(TEXT.includeHeadingDesc, 'includeHeading'),
 						control: { type: 'toggle', key: 'includeHeading', defaultValue: DEFAULT_SETTINGS.includeHeading },
+					},
+					{
+						name: TEXT.headerIgnoreCaseName,
+						desc: this.describeWithOverride(TEXT.headerIgnoreCaseDesc, 'headerIgnoreCase'),
+						aliases: ['case', 'case-insensitive', 'upper case', 'lower case'],
+						control: { type: 'toggle', key: 'headerIgnoreCase', defaultValue: DEFAULT_SETTINGS.headerIgnoreCase },
 					},
 					{
 						name: TEXT.weekStartName,
