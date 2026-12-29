@@ -1,3 +1,9 @@
+## [1.10.0](https://github.com/MMoMM-org/obsidian-dynbedded/compare/1.9.0...1.10.0) (2026-12-29)
+
+### Features
+
+* opt-in case-insensitive #Header matching ([#88](https://github.com/MMoMM-org/obsidian-dynbedded/issues/88)) ([9b11715](https://github.com/MMoMM-org/obsidian-dynbedded/commit/9b1171521551e8309d92a64971361a1ddc0b80ee)), closes [#87](https://github.com/MMoMM-org/obsidian-dynbedded/issues/87), references [#55](https://github.com/MMoMM-org/obsidian-dynbedded/issues/55)
+
 ## [1.9.0](https://github.com/MMoMM-org/obsidian-dynbedded/compare/1.8.0...1.9.0) (2026-12-24)
 
 ### Features
