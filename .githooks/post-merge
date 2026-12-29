@@ -1,6 +1,6 @@
 #!/bin/bash
-# tcs-git-helpers: v2.7.5
-# tcs-git-helpers-bundle: h16
+# tcs-git-helpers: v2.7.10
+# tcs-git-helpers-bundle: h17
 # post-merge — tcs-git-helpers repo-side hook: integrity gate, agent harness
 # check, stale-branch surfacing
 #
@@ -12,10 +12,15 @@
 #   2. Harness check, in a subshell: sources lib-config-parser.sh and
 #      lib-harness.sh, resolves the range (ADR-2) and warns about changed
 #      agent harness files. A failure prints one skip line.
-#   3. Stale-branch report, in its own subshell: sources lib-bundle.sh,
+#   3. Audit stage (F9, ADR-11), silent: when the gate found tampering or
+#      the harness stage handed over critical paths (via a TCS_AUDIT_TMP
+#      directory created after the gate), sources lib-bundle.sh,
+#      lib-harness.sh and lib-audit.sh in a subshell and appends one record
+#      to the audit log; prints nothing, also on failure.
+#   4. Stale-branch report, in its own subshell: sources lib-bundle.sh,
 #      queries GitHub for merged PRs whose headRefName matches a local
 #      branch, emits a suggestion list and updates the stale-branch cache.
-# Run by hand without git's argument, only stage 3 runs: git always passes
+# Run by hand without git's argument, only stage 4 runs: git always passes
 # the squash flag, so without it there is no merge to check.
 #
 # Key behaviours:
@@ -58,8 +63,13 @@ esac
 # name. Manifest lines of another shape are counted in one notice; a missing
 # manifest, or one without a valid entry, gives one "unavailable" line. Prints to
 # stdout (callers redirect it to stderr) and always returns 0.
+# Result (spec 028 ADR-12), globals for later stages of the same shell:
+# _TCS_GATE_STATUS ok | tamper | unavailable (tamper wins) and
+# _TCS_GATE_TAMPER, newline-separated "<name> <reason>" lines, reason
+# differs | unlisted | manifest-unreadable (name "hooks.manifest").
 _tcs_integrity_gate() {
-  local dir="$1" em=$'\342\200\224' warn=$'\342\232\240'
+  _TCS_GATE_STATUS=unavailable _TCS_GATE_TAMPER=""
+  local dir="$1" em=$'\342\200\224' warn=$'\342\232\240' nl=$'\n'
   local common gitdir manifest id name rest file actual bad shown note=""
   local names=" " entries=0 unreadable=0 ok
   common=$(git rev-parse --git-common-dir 2>/dev/null) || return 0
@@ -103,15 +113,19 @@ _tcs_integrity_gate() {
           [ "$actual" = "$id" ] || bad=1
         fi
       fi
-      [ "$bad" -eq 0 ] || printf 'tcs-git-helpers: %s installed hook file differs from setup: .githooks/%s %s review it, then re-run /tcs-git-helpers:git-setup --update%s\n' \
+      [ "$bad" -eq 0 ] && continue
+      _TCS_GATE_TAMPER="$_TCS_GATE_TAMPER${_TCS_GATE_TAMPER:+$nl}$name differs"
+      printf 'tcs-git-helpers: %s installed hook file differs from setup: .githooks/%s %s review it, then re-run /tcs-git-helpers:git-setup --update%s\n' \
         "$warn" "$name" "$em" "$note"
     done < "$manifest"
   fi
   if [ "$unreadable" -gt 0 ]; then
+    _TCS_GATE_TAMPER="$_TCS_GATE_TAMPER${_TCS_GATE_TAMPER:+$nl}hooks.manifest manifest-unreadable"
     printf 'tcs-git-helpers: %s integrity manifest has %s unreadable line(s), not checked %s re-run /tcs-git-helpers:git-setup --update\n' \
       "$warn" "$unreadable" "$em"
   fi
   if [ "$entries" -eq 0 ]; then
+    [ -z "$_TCS_GATE_TAMPER" ] || _TCS_GATE_STATUS=tamper
     printf 'tcs-git-helpers: integrity check unavailable %s run /tcs-git-helpers:git-setup --update to enable it\n' "$em"
     return 0
   fi
@@ -123,9 +137,15 @@ _tcs_integrity_gate() {
     # The name comes from the working tree: every byte outside a plain
     # file-name set is shown as "?" so it cannot drive the terminal.
     shown=${name//[!ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789._+-]/?}
+    _TCS_GATE_TAMPER="$_TCS_GATE_TAMPER${_TCS_GATE_TAMPER:+$nl}$shown unlisted"
     printf 'tcs-git-helpers: %s executable file not installed by setup: .githooks/%s %s review it; git may run it as a hook\n' \
       "$warn" "$shown" "$em"
   done
+  if [ -n "$_TCS_GATE_TAMPER" ]; then
+    _TCS_GATE_STATUS=tamper
+  else
+    _TCS_GATE_STATUS=ok
+  fi
   return 0
 }
 # <<< tcs-git-helpers integrity gate <<<
@@ -162,6 +182,29 @@ _harness_stage() {
     harness_check "$@"
   ) 1>&2 || st=$?
   [ "$st" -eq 0 ] || _harness_stage_skip "internal error (exit $st)"
+  return 0
+}
+
+# Audit stage (spec 028 ADR-11, F9), $1 hook name, $2 operation. Hands the
+# gate result and the critical paths the harness stage wrote to
+# $TCS_AUDIT_TMP/paths to tcs_audit_record (lib-audit.sh). Silent on every
+# failure (PRD AC-9.7): nothing on stdout or stderr, no skip line, the
+# hook's status unchanged. Fast path: gate ok and no paths handed over ->
+# no subshell, no lib sourced. Removes $TCS_AUDIT_TMP in every case.
+_audit_stage() {
+  if [ "${_TCS_GATE_STATUS:-}" != ok ] \
+    || { [ -n "$TCS_AUDIT_TMP" ] && [ -s "$TCS_AUDIT_TMP/paths" ]; }; then
+    (
+      for _lib in lib-bundle.sh lib-harness.sh lib-audit.sh; do
+        [ -f "$_HOOK_DIR/$_lib" ] || exit 0
+        # shellcheck disable=SC1090
+        . "$_HOOK_DIR/$_lib" || exit 0
+      done
+      tcs_audit_record "$1" "$2" "$_TCS_GATE_STATUS" "$_TCS_GATE_TAMPER" \
+        "${TCS_AUDIT_TMP:+$TCS_AUDIT_TMP/paths}"
+    ) </dev/null >/dev/null 2>&1 || :
+  fi
+  [ -z "$TCS_AUDIT_TMP" ] || rm -rf "$TCS_AUDIT_TMP" 2>/dev/null || :
   return 0
 }
 
@@ -336,7 +379,12 @@ _stale_branch_stage() {
 
 if [ "$#" -gt 0 ]; then
   _tcs_integrity_gate "$_HOOK_DIR" 1>&2
+  # Hand-off directory for the audit stage (F9): created here, never taken
+  # from the environment; empty when mktemp fails (no paths are handed over).
+  TCS_AUDIT_TMP=$(mktemp -d 2>/dev/null) || TCS_AUDIT_TMP=""
+  export TCS_AUDIT_TMP
   _harness_stage "$1"
+  _audit_stage post-merge merge
 fi
 _stale_branch_stage
 exit 0

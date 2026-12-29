@@ -1002,6 +1002,37 @@ _harness_keep_live() {
   mv -f "$dir/recs.live" "$dir/recs" 2>/dev/null || :
 }
 
+# harness_audit_paths <dir> <range>   (F9, #345; SDD Internal API Changes,
+# Data Storage Changes). Hands the critical paths of this run to the audit
+# stage: writes "$TCS_AUDIT_TMP/paths" as
+#   "<total>\t<escaped 0|1>\t<range>\n" then one sanitised path per line,
+# at most _HARNESS_MAX_INSPECT, in the warning's group order; "escaped" is
+# 1 when sanitising changed a recorded path. Re-runs _harness_merge "$dir"
+# (the render pipeline ran in a subshell, its state is gone) and the
+# render's tag + stable sort, so the order matches the warning. Writes
+# nothing when TCS_AUDIT_TMP is not a non-empty directory or no record is
+# critical. Prints nothing; the caller discards stdout and stderr.
+harness_audit_paths() {
+  local LC_ALL=C dir="$1" range="$2" out="${TCS_AUDIT_TMP:-}" rec bkt
+  local total=0 escaped=0 list=""
+  export LC_ALL    # sort must order the group tags bytewise
+  [ -n "$out" ] && [ -d "$out" ] || return 0
+  _harness_merge "$dir" | _harness_render_tag \
+    | sort -z -s -t "$(printf '\t')" -k1,1 > "$dir/audit.sorted" || return 0
+  while IFS= read -r -d '' rec; do
+    bkt=${rec%%$'\t'*}
+    [ "$bkt" -lt 3 ] || continue
+    _harness_split "${rec#*$'\t'}" || continue
+    total=$((total + 1))
+    [ "$total" -le "$_HARNESS_MAX_INSPECT" ] || continue
+    _harness_sanitize_into "$_hs_path"
+    [ "$_harness_san" = "$_hs_path" ] || escaped=1
+    list="$list$_harness_san"$'\n'
+  done < "$dir/audit.sorted"
+  [ "$total" -gt 0 ] || return 0
+  printf '%s\t%s\t%s\n%s' "$total" "$escaped" "$range" "$list" > "$out/paths"
+}
+
 # One ADR-6 skip line for harness_check.
 _harness_check_skip() {
   printf 'tcs-git-helpers: harness check skipped \342\200\224 %s. Inspect the change manually with git log.\n' \
@@ -1020,13 +1051,15 @@ _harness_check_skip() {
 #   shortened, and dropped when it does not name a commit. With
 #   HARNESS_OP=checkout, a RANGE drops every path identical at
 #   HARNESS_PREV and <b> (_harness_keep_live, #352).
+# With TCS_AUDIT_TMP a directory, hands the critical paths to the audit
+#   stage after the render (harness_audit_paths, F9); stderr is unchanged.
 # Writes only to stderr, never to stdout. Returns 0, or 2 on a usage error.
 harness_check() {
   _harness_check_run "$@" 1>&2
 }
 
 _harness_check_run() {
-  local LC_ALL=C mode="${1:-}" a="" b="" sa="" sb="" sp="" dir ok=0 st=0
+  local LC_ALL=C mode="${1:-}" a="" b="" sa="" sb="" sp="" range dir ok=0 st=0
   export LC_ALL
   case "$mode:$#:${2:-}:${3:-}" in
     SKIP:*)
@@ -1100,8 +1133,13 @@ _harness_check_run() {
     sb=$(GIT_NO_LAZY_FETCH=1 git rev-parse --short "$b" 2>/dev/null) || sb=$b
     _harness_merge "$dir" 2>> "$dir/diag" \
       | HARNESS_PREV=$sp harness_render RANGE "$sa" "$sb"
+    range="$sa..$sb"
   else
     _harness_merge "$dir" 2>> "$dir/diag" | HARNESS_PREV=$sp harness_render INDEX "$a"
+    range="staged changes"
+  fi
+  if [ -n "${TCS_AUDIT_TMP:-}" ] && [ -d "$TCS_AUDIT_TMP" ]; then
+    harness_audit_paths "$dir" "$range" > /dev/null 2>&1 || :
   fi
   cat "$dir/diag" >&2
   rm -rf "$dir"

@@ -1,4 +1,4 @@
-# tcs-git-helpers: v2.7.5
+# tcs-git-helpers: v2.7.10
 #
 # Copy to `.githooks/harness-paths` and commit it to tune which files the
 # post-merge / post-checkout harness check watches. Without the file the
